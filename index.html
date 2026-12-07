@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://iss.moex.com https://api.coingecko.com https://www.cbr-xml-daily.ru https://api.bybit.com https://api.binance.com https://min-api.cryptocompare.com https://telegram.org; script-src 'sha256-MLo6UJmZd53P36AQSKMiH3NAwj7oBiUB25q6rkiFnhk=' 'sha256-ghbivo6WQekA3pSwS2EVMOpDgvgltw6FTByPCZMPEQk=' https://telegram.org/js/telegram-web-app.js; script-src-attr 'none'">
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://iss.moex.com https://api.coingecko.com https://www.cbr-xml-daily.ru https://api.bybit.com https://api.binance.com https://min-api.cryptocompare.com https://telegram.org; script-src 'sha256-MLo6UJmZd53P36AQSKMiH3NAwj7oBiUB25q6rkiFnhk=' 'sha256-coBa6CFFFAKrjV6ho3Od/+/d+PQ3qWh1EMKGOvmiT14=' https://telegram.org/js/telegram-web-app.js; script-src-attr 'none'">
 <title>NAMA Invest TEST</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -1338,10 +1338,58 @@ html[data-capital="1"] #app .chart .cap-loading-status{display:grid;place-items:
 .cap-fullscreen-btn{flex:none;}
 .cap-fullscreen-btn:disabled{opacity:.55;cursor:wait;}
 .cap-fullscreen-fallback{display:flex;justify-content:flex-end;margin-bottom:8px;}
+/* R4: restore the approved compact Capital overview. Desktop only. */
+@media (min-width:768px) and (hover:hover) and (pointer:fine){
+html[data-capital="1"] #app.capital-home.olive-home{padding-top:calc(10px + var(--top-inset,0px));padding-bottom:calc(24px + var(--bottom-inset,0px));}
+html[data-capital="1"] #app.olive-home .cap-header{margin-bottom:12px;}
+html[data-capital="1"] #app.olive-home .cap-heading{margin-bottom:12px;}
+html[data-capital="1"] #app.olive-home .cap-heading h1{font-size:clamp(25px,2.1vw,30px);line-height:1.15;}
+html[data-capital="1"] #app.olive-home .cap-heading .hint{margin-top:4px;}
+html[data-capital="1"] #app.olive-home .cap-kpis{gap:12px;margin-bottom:10px;}
+html[data-capital="1"] #app.olive-home .cap-tile{padding:12px 16px;min-height:110px;display:grid;grid-template-columns:28px minmax(0,1fr);grid-template-rows:minmax(28px,auto) auto auto;gap:4px 8px;align-content:center;align-items:center;}
+html[data-capital="1"] #app.olive-home .cap-tile .cap-symbol{width:28px;height:28px;}
+html[data-capital="1"] #app.olive-home .cap-tile .cap-label{line-height:1.25;}
+html[data-capital="1"] #app.olive-home .cap-tile :is(.cap-value,.cap-small){grid-column:1/-1;}
+html[data-capital="1"] #app.olive-home .cap-tile .cap-value{font-size:clamp(22px,2.05vw,31px);}
+html[data-capital="1"] #app.olive-home .cap-table-warning{margin:0 0 10px;font-size:12px;line-height:1.35;}
+html[data-capital="1"] #app.olive-home :is(.cap-grid,.cap-column){gap:12px;}
+html[data-capital="1"] #app.olive-home .cap-panel{padding:16px 18px;}
+html[data-capital="1"] #app.olive-home .cap-panel-head{margin-bottom:10px;}
+html[data-capital="1"] #app.olive-home .cap-chart-panel .chart[data-chart="portfolio"][data-chart-style="capital"]{min-height:260px;}
+html[data-capital="1"] #app.olive-home .cap-chart-panel .chart-meta{min-height:34px;}
+html[data-capital="1"] #app.olive-home .cap-chart-panel .cap-legend{margin-top:7px;gap:6px 12px;}
+html[data-capital="1"] #app.olive-home .cap-chart-panel details{margin-top:5px;}
+html[data-capital="1"] #app.olive-home .cap-chart-panel .chart-empty,html[data-capital="1"] #app.olive-home .cap-chart-panel .cap-loading-status{min-height:260px;}
+html[data-capital="1"] #app.olive-home .cap-alloc .olive-allocation{display:grid;grid-template-columns:126px minmax(0,1fr);align-items:center;justify-items:stretch;gap:12px;padding:0;}
+html[data-capital="1"] #app.olive-home .cap-alloc .olive-ring{width:126px;height:126px;justify-self:center;}
+html[data-capital="1"] #app.olive-home .cap-alloc .olive-legend div{padding:5px 0;font-size:12px;}
+html[data-capital="1"] #app.olive-home .cap-alloc .olive-legend b{font-size:12px;}
+html[data-capital="1"] #app.olive-home .cap-assets .row{padding:8px 0;min-height:52px;}
+html[data-capital="1"] #app.olive-home .cap-assets .sec-ic{width:36px;height:36px;}
+html[data-capital="1"] #app.olive-home .cap-next .olive-next{min-height:0;gap:4px;justify-content:flex-start;}
+html[data-capital="1"] #app.olive-home .cap-next .olive-next strong{font-size:24px;}
+@media (min-width:1100px) and (max-width:1279px){
+html[data-capital="1"] #app.olive-home .cap-alloc .olive-allocation{grid-template-columns:102px minmax(0,1fr);gap:8px;}
+html[data-capital="1"] #app.olive-home .cap-alloc .olive-ring{width:102px;height:102px;}
+html[data-capital="1"] #app.olive-home .cap-alloc .olive-legend div{gap:5px;font-size:11px;}
+html[data-capital="1"] #app.olive-home .cap-alloc .olive-legend b{font-size:11px;}
+}
+@media (max-width:1099px){html[data-capital="1"] #app.olive-home .cap-alloc .olive-allocation{grid-template-columns:126px minmax(0,1fr);}}
+@media (max-height:820px) and (min-width:1100px){
+html[data-capital="1"] #app.capital-home.olive-home{padding-top:calc(6px + var(--top-inset,0px));}
+html[data-capital="1"] #app.olive-home .cap-header{margin-bottom:8px;}
+html[data-capital="1"] #app.olive-home .cap-heading{margin-bottom:9px;}
+html[data-capital="1"] #app.olive-home .cap-tile{min-height:100px;padding:10px 14px;}
+html[data-capital="1"] #app.olive-home .cap-panel{padding:13px 15px;}
+html[data-capital="1"] #app.olive-home .cap-chart-panel .chart[data-chart="portfolio"][data-chart-style="capital"],html[data-capital="1"] #app.olive-home .cap-chart-panel .chart-empty,html[data-capital="1"] #app.olive-home .cap-chart-panel .cap-loading-status{min-height:232px;}
+html[data-capital="1"] #app.olive-home .cap-panel-head{margin-bottom:8px;}
+html[data-capital="1"] #app.olive-home .cap-assets .row{padding:6px 0;min-height:48px;}
+}
+}
 </style>
 </head>
 <body>
-<div id="nama-test-label" role="note">TEST · Учебный портфель · R3</div>
+<div id="nama-test-label" role="note">TEST · Учебный портфель · R4</div>
 <div id="splash" aria-hidden="true"><div class="sp-in">
   <svg class="sp-star" viewBox="0 0 120 120"><g class="sp-turn">
     <rect class="sp-sq" pathLength="1" x="30" y="30" width="60" height="60"/>
@@ -1463,7 +1511,7 @@ const NAMA = (() => {
 // =====================================================================
 
 // Номер версии — виден внизу раздела «Другое». Меняется при каждом обновлении.
-const APP_VERSION = '2.5.8'; // test R3 only
+const APP_VERSION = '2.5.8'; // test R4 only
 
 // Шариатский комитет — экран в разделе «Другое».
 // Пока список пуст, в приложении написано, что состав и заключения скоро появятся.
@@ -3192,7 +3240,7 @@ function capitalHome(){
   return `<header class="cap-header"><div class="cap-brand">NAMA<em>.</em><small>INVEST</small></div><div class="cap-actions"><button class="btn" data-go="choose-add">+ Добавить актив</button>${eyeBtn()}${themeBtn()}</div></header>
   <div class="cap-heading"><div><h1>Обзор портфеля</h1><div class="hint">Инвестиции и денежные остатки</div></div><div class="cap-date">${esc(new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}))}</div></div>
   <div class="cap-kpis">${tile('Стоимость портфеля',homeAmount(t.value),assetCountLabel()||'Нет инвестиционных позиций',SEC_ICONS.cash,'',true)}${tile('Вложено',active?amount(t.cost):'—','С комиссиями, без денег',SEC_ICONS.sukuk)}${tile('Прибыль по открытым позициям',active?signed(t.pl):'—',active&&t.cost>0&&Number.isFinite(t.pl)?hid(pctOf(t.pl,t.cost))+' от вложенного':'Нет данных',OLIVE_ICONS.chart,tone(t.pl))}${tile('Изменение за день',d?signed(d.d):'—',d?pctOf(d.d,t.value-d.d)+' · по текущим позициям':'Нет полных котировок',SEC_ICONS.stocks,d?tone(d.d):'')}</div>
-  ${capitalDataNotice(t)}<div class="cap-grid"><div class="cap-column"><section class="cap-panel cap-chart-panel"><div class="cap-panel-head"><h2>Динамика инвестиций</h2>${hist?periodSeg():''}</div>${hist?'<div class="chart" data-chart="portfolio" data-chart-style="capital" data-h="220"></div>':'<div class="chart-empty">График появится после добавления активов.</div>'}</section><section class="cap-panel cap-assets"><div class="cap-panel-head"><h2>Мои активы</h2><button data-tab="assets">Все активы ›</button></div><div class="group flat">${oliveRows(t,true)}</div></section></div><div class="cap-column"><section class="cap-panel cap-alloc"><div class="cap-panel-head"><h2>Структура портфеля</h2><button data-tab="analytics">Подробнее ›</button></div><div class="olive-allocation">${oliveRing(t)}${oliveLegend(t)}</div></section><section class="cap-panel cap-next"><div class="cap-panel-head"><h2>Ближайшая выплата</h2></div>${oliveNext()}</section><section class="cap-panel">${priceAlert()}</section></div></div>
+  ${capitalDataNotice(t)}<div class="cap-grid"><div class="cap-column"><section class="cap-panel cap-chart-panel"><div class="cap-panel-head"><h2>Динамика инвестиций</h2>${hist?periodSeg():''}</div>${hist?'<div class="chart" data-chart="portfolio" data-chart-style="capital" data-h="176"></div>':'<div class="chart-empty">График появится после добавления активов.</div>'}</section><section class="cap-panel cap-assets"><div class="cap-panel-head"><h2>Мои активы</h2><button data-tab="assets">Все активы ›</button></div><div class="group flat">${oliveRows(t,true)}</div></section></div><div class="cap-column"><section class="cap-panel cap-alloc"><div class="cap-panel-head"><h2>Структура портфеля</h2><button data-tab="analytics">Подробнее ›</button></div><div class="olive-allocation">${oliveRing(t)}${oliveLegend(t)}</div></section><section class="cap-panel cap-next"><div class="cap-panel-head"><h2>Ближайшая выплата</h2></div>${oliveNext()}</section><section class="cap-panel">${priceAlert()}</section></div></div>
   <div class="cap-footer">${d&&moversBlock()?'<section class="cap-panel">'+moversBlock()+'</section>':''}${lessonCard()?'<section class="cap-panel">'+lessonCard()+'</section>':''}</div>`;
 }
 function capitalSeriesParts(s,b){
@@ -3203,13 +3251,14 @@ function capitalSeriesParts(s,b){
 }
 function drawCapitalChart(el,s,cu,animate){
   if(hideSums){chartNote(el,'График скрыт вместе с финансовыми суммами.');return;}
-  const p=periodOf(chartPeriod),parts=s.capitalParts||null,W=Math.max(220,Math.round(el.clientWidth||600)),H=220,axis=hideSums?0:64,plot=W-axis,top=10,bottom=H-22;
+  const coverage=s.reference?(s.note||'').match(/Учтено позиций: \d+ из \d+/)?.[0]:null;
+  const p=periodOf(chartPeriod),parts=s.capitalParts||null,W=Math.max(220,Math.round(el.clientWidth||600)),H=el.dataset.h==='176'?(innerHeight<=820&&innerWidth>=1100?150:176):220,axis=hideSums?0:64,plot=W-axis,top=10,bottom=H-22;
   const n=Math.min(W>500?18:12,s.v.length),idx=Array.from({length:n},(_,i)=>Math.round(i*(s.v.length-1)/(n-1))),sample=idx.map(i=>s.v[i]);
   const max=Math.max(...sample),bounds=oliveBarBounds(sample,'zero'),ceil=bounds.ceiling,tick=bounds.tick||ceil/4,step=plot/n,bw=Math.min(36,step*.68),x=i=>step*(i+.5),y=v=>bottom-v/ceil*(bottom-top),colors=currentTheme()==='dark'?['#535D3B','#899467','#BFCB91']:['#899467','#BFCB91','#E7EDCA'];
   const ticks=Array.from({length:Math.round(ceil/tick)+1},(_,i)=>i*tick).map(v=>`<line class="bar-grid" x1="0" x2="${plot}" y1="${y(v)}" y2="${y(v)}"/>${hideSums?'':`<text class="bar-axis" x="${plot+8}" y="${y(v)+4}">${esc(v>=1e6?nf.format(v/1e6)+' млн':v>=1e3?nf.format(v/1e3)+' тыс.':nf.format(v))}</text>`}`).join('');
   const bars=sample.map((v,i)=>{const h=bottom-y(v),left=x(i)-bw/2;let acc=0;const segments=parts?parts[idx[i]].map((v,j)=>{acc+=v;return `<rect x="${left}" y="${y(acc)}" width="${bw}" height="${v/ceil*(bottom-top)}" fill="${colors[j]}"/>`;}).join(''):`<rect x="${left}" y="${y(v)}" width="${bw}" height="${h}" fill="#BFCB91"/>`;return `<g class="cap-bar${i===n-1?' selected':''}"><clipPath id="cap-clip-${i}"><rect x="${left}" y="${y(v)}" width="${bw}" height="${h}" rx="${Math.min(bw/2,h/2)}"/></clipPath><g clip-path="url(#cap-clip-${i})">${segments}</g></g>`;}).join('');
   const dates=[0,Math.floor((n-1)/2),n-1].map((i,j)=>`<text class="bar-axis" x="${j===0?0:j===2?plot:plot/2}" y="${H-3}" text-anchor="${['start','middle','end'][j]}">${esc(fmtDate(s.t[idx[i]]))}</text>`).join('');
-  el.innerHTML=`<div class="chart-meta"><span class="cm-a"></span><span class="cm-b"></span></div><svg class="chart-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" tabindex="0" aria-label="${esc(p.word)}. Стрелки выбирают дату. Escape сбрасывает выбор.">${ticks}${bars}${dates}<line class="c-cross" y1="${top}" y2="${bottom}" visibility="hidden"/></svg><div class="cap-legend">${parts?SECTIONS.map((sec,j)=>`<span><i style="background:${colors[j]}"></i>${OLIVE_NAMES[sec]}</span>`).join(''):`<span><i style="background:#BFCB91"></i>${s.reference?'Справочная оценка текущих позиций':'Общая стоимость инвестиций'}</span>`}</div><details class="olive-chart-details"><summary>${s.reference?'Справочная динамика':'Без денежных остатков'} · не доходность</summary><p>${esc(s.note||'')} Изменение стоимости может включать покупки и продажи. Шкала от нуля.</p></details>`;
+  el.innerHTML=`<div class="chart-meta"><span class="cm-a"></span><span class="cm-b"></span></div><svg class="chart-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" tabindex="0" aria-label="${esc(p.word)}. Стрелки выбирают дату. Escape сбрасывает выбор.">${ticks}${bars}${dates}<line class="c-cross" y1="${top}" y2="${bottom}" visibility="hidden"/></svg><div class="cap-legend">${parts?SECTIONS.map((sec,j)=>`<span><i style="background:${colors[j]}"></i>${OLIVE_NAMES[sec]}</span>`).join(''):`<span><i style="background:#BFCB91"></i>${s.reference?'Справочная оценка текущих позиций'+(coverage?' · '+esc(coverage):''):'Общая стоимость инвестиций'}</span>`}</div><details class="olive-chart-details"><summary>${s.reference?'Справочная динамика':'Без денежных остатков'} · не доходность</summary><p>${esc(s.note||'')} Изменение стоимости может включать покупки и продажи. Шкала от нуля.</p></details>`;
   const svg=el.querySelector('svg'),cross=svg.querySelector('.c-cross'),a=el.querySelector('.cm-a'),b=el.querySelector('.cm-b'),nodes=[...svg.querySelectorAll('.cap-bar')],legend=[...el.querySelectorAll('.cap-legend span')];let selected=n-1;
   const show=(i,hover=true)=>{selected=Math.max(0,Math.min(n-1,i));a.textContent=hid(money0(sample[selected],cu));b.textContent=(s.reference?'Справочно · ':'')+fmtDate(s.t[idx[selected]],p.id==='1D');nodes.forEach((g,j)=>g.classList.toggle('selected',j===selected));cross.setAttribute('x1',x(selected));cross.setAttribute('x2',x(selected));cross.setAttribute('visibility',hover?'visible':'hidden');if(parts)legend.forEach((node,j)=>{node.lastChild.textContent=OLIVE_NAMES[SECTIONS[j]]+' · '+hid(money0(parts[idx[selected]][j],cu));});};
   svg.addEventListener('pointermove',e=>{const r=svg.getBoundingClientRect();show(Math.floor((e.clientX-r.left)*W/r.width/step));});svg.addEventListener('pointerleave',()=>show(n-1,false));svg.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End','Escape'].includes(e.key)){e.preventDefault();show(e.key==='Home'?0:e.key==='End'||e.key==='Escape'?n-1:selected+(e.key==='ArrowLeft'?-1:1),e.key!=='Escape');}});svg.addEventListener('blur',()=>show(n-1,false));el.querySelector('details').open=el.dataset.noteOpen==='1';el.querySelector('details').addEventListener('toggle',e=>el.dataset.noteOpen=e.target.open?'1':'0');show(n-1,false);
