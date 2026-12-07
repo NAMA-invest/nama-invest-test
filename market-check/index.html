@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://functions.yandexcloud.net/d4essb8cfkc0tdj7l39c https://iss.moex.com https://api.coingecko.com https://www.cbr-xml-daily.ru https://api.bybit.com https://api.binance.com https://min-api.cryptocompare.com https://telegram.org; script-src 'sha256-MLo6UJmZd53P36AQSKMiH3NAwj7oBiUB25q6rkiFnhk=' 'sha256-ND+S6QjUD4W5mzYP+XBoRawVGCsO8NVdiFWK+zDfal0=' https://telegram.org/js/telegram-web-app.js; script-src-attr 'none'">
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://functions.yandexcloud.net/d4essb8cfkc0tdj7l39c https://iss.moex.com https://api.coingecko.com https://www.cbr-xml-daily.ru https://api.bybit.com https://api.binance.com https://min-api.cryptocompare.com https://telegram.org; script-src 'sha256-MLo6UJmZd53P36AQSKMiH3NAwj7oBiUB25q6rkiFnhk=' 'sha256-LW/bIWtxD6NiZAHcCbL1rzldx+5Q1dmtUPcCSWjUHG0=' https://telegram.org/js/telegram-web-app.js; script-src-attr 'none'">
 <title>NAMA Invest TEST</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -1386,10 +1386,19 @@ html[data-capital="1"] #app.olive-home .cap-panel-head{margin-bottom:8px;}
 html[data-capital="1"] #app.olive-home .cap-assets .row{padding:6px 0;min-height:48px;}
 }
 }
+
+/* R6: desktop only, preserve R4 geometry and mobile styles. */
+html[data-capital="1"] #nav button{position:relative;}
+html[data-capital="1"] #nav button::after{content:attr(aria-label);position:absolute;left:calc(100% + 13px);top:50%;transform:translateY(-50%);white-space:nowrap;pointer-events:none;background:var(--text);color:var(--panel);font-size:12px;font-weight:600;padding:7px 10px;border-radius:8px;opacity:0;visibility:hidden;transition:opacity 140ms ease;z-index:3;}
+html[data-capital="1"] #nav button:hover::after,html[data-capital="1"] #nav button:focus-visible::after{opacity:1;visibility:visible;}
+html[data-capital="1"] #nav{overflow:visible;}
+html[data-capital="1"] #app .cap-value{font-variant-numeric:tabular-nums;}
+html[data-capital="1"] #app .cap-panel .olive-market.problem>summary{font-weight:600;}
+
 </style>
 </head>
 <body>
-<div id="nama-test-label" role="note">TEST · Сервер котировок · R5</div>
+<div id="nama-test-label" role="note">TEST · Сервер котировок · R6</div>
 <div id="splash" aria-hidden="true"><div class="sp-in">
   <svg class="sp-star" viewBox="0 0 120 120"><g class="sp-turn">
     <rect class="sp-sq" pathLength="1" x="30" y="30" width="60" height="60"/>
@@ -1511,7 +1520,7 @@ const NAMA = (() => {
 // =====================================================================
 
 // Номер версии — виден внизу раздела «Другое». Меняется при каждом обновлении.
-const APP_VERSION = '2.5.9'; // test R5 only
+const APP_VERSION = '2.5.10'; // test R6 only
 
 // Шариатский комитет — экран в разделе «Другое».
 // Пока список пуст, в приложении написано, что состав и заключения скоро появятся.
@@ -1907,20 +1916,20 @@ function pumpMarket(){
     const wait=Math.round(performance.now()-j.queued),start=performance.now();
     let outcome='ok';
     Promise.resolve().then(j.run).then(v=>{if(j.source.startsWith('NAMA:')&&(v?.status!=='approved'||!v.ok))outcome=marketError(v?.error||v?.status||'empty_response');return v;}).catch(e=>{outcome=marketError(e);throw e;}).then(j.resolve,j.reject).finally(()=>{
-      marketTrace.push({source:j.source,priority:j.priority?'prices':'history',wait_ms:wait,network_ms:Math.round(performance.now()-start),result:outcome});
+      marketTrace.push({source:j.source,priority:j.priority?'prices':'history',wait_ms:wait,network_ms:Math.round(performance.now()-start),result:outcome,...(j.kind?{kind:j.kind}:{})});
       if(marketTrace.length>80)marketTrace.shift();marketActive--;if(!j.priority)marketBackground--;pumpMarket();
     });
   }
 }
-function queueMarket(source,priority,run){
-  return new Promise((resolve,reject)=>{marketJobs.push({source,priority,run,resolve,reject,queued:performance.now()});pumpMarket();});
+function queueMarket(source,priority,run,kind=''){
+  return new Promise((resolve,reject)=>{marketJobs.push({source,priority,run,resolve,reject,kind,queued:performance.now()});pumpMarket();});
 }
 function cgBackoff(header,now=Date.now()){
   const n=header!=null&&String(header).trim()!==''?Number(header):NaN;
   const delay=Number.isFinite(n)&&n>=0?n*1000:Date.parse(header)-now;
   return now+Math.max(60000,Number.isFinite(delay)?delay:0);
 }
-function marketJSON(url,options={},timeout=8000,priority=false,source=''){
+function marketJSON(url,options={},timeout=8000,priority=false,source='',kind=''){
   const host=new URL(url).hostname, cg=host==='api.coingecko.com';
   return queueMarket(source||host,priority,async()=>{
     if(cg&&Date.now()<cgBlockedUntil)throw new Error('rate_limited');
@@ -1930,13 +1939,13 @@ function marketJSON(url,options={},timeout=8000,priority=false,source=''){
       if(!r.ok){if(cg&&r.status===429)cgBlockedUntil=Math.max(cgBlockedUntil,cgBackoff(r.headers?.get('Retry-After')));throw new Error('HTTP '+r.status);}
       return await r.json();
     }finally{clearTimeout(timer);}
-  });
+  },kind);
 }
-const fetchJSON = (url,timeout=8000,priority=false) => marketJSON(url,{},timeout,priority);
+const fetchJSON = (url,timeout=8000,priority=false,kind='') => marketJSON(url,{},timeout,priority,'',kind);
 function marketServerAvailable(){return !!(MARKET_URL&&inTelegram&&tg.initData);}
 async function marketAPI(action,extra={},timeout=14000,priority=false){
   if(!['moex_data','crypto_data','fx_data'].includes(action)||!marketServerAvailable())throw new Error('outside');
-  return marketJSON(MARKET_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({...action==='moex_data'?{path:extra.path}:{},initData:tg.initData,action})},timeout,priority,'NAMA:'+action);
+  return marketJSON(MARKET_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({...action==='moex_data'?{path:extra.path}:{},initData:tg.initData,action})},timeout,priority,'NAMA:'+action,action==='moex_data'?moexRequestKind(extra.path):'');
 }
 // Diagnostics are local and contain no URLs, credentials or portfolio data.
 function marketDiagnostics(){return {active:marketActive,queued:marketJobs.length,coingecko_pause_seconds:Math.max(0,Math.ceil((cgBlockedUntil-Date.now())/1000)),received_moex:moexFresh.size,expected_moex:moexIds.size,received_crypto:cryptoFresh.size,requests:marketTrace.slice()};}
@@ -1944,12 +1953,15 @@ function marketDiagnostics(){return {active:marketActive,queued:marketJobs.lengt
 const issRows = NAMA.rows;
 const firstPositive = NAMA.positive;
 const moexFlight=NAMA.singleFlight();
-// Read-only sources: first valid response wins. A slow proxy does not block the direct route.
-let moexProblem='',moexRoutes=new Set();
+// Read-only sources: server first, direct fallback only when useful.
+let moexProblem='',moexRoutes=new Set(),moexHistoryDirectRetryAt=0;
+function moexRequestKind(path){const u=new URL(path,'https://iss.moex.com');return u.pathname.endsWith('/candles.json')?(u.searchParams.get('interval')==='60'?'candles_hour':'candles_day'):u.pathname.endsWith('/dividends.json')?'dividends':u.pathname.endsWith('/bondization.json')?'coupons':'quotes';}
+
 function marketError(e){const m=String(e?.message||e||'');return /^(?:HTTP \d+|moex_[a-z0-9_]+|rate_limited|unknown_action|invalid|rejected|pending|none|error|timeout|outside|empty_response)$/.test(m)?m:e?.name==='AbortError'?'timeout':'network';}
 async function moexJSON(url, validate = j => j && typeof j === 'object', quoteRequest=false) {
   const result=await moexFlight((quoteRequest?'price|':'history|')+url,async()=>{
     const errors={server:'outside'};
+    const kind=moexRequestKind(url), candle=!quoteRequest&&kind.startsWith('candles_');
     // Server first; never launch a second transport while the first is still running.
     if(marketServerAvailable())try{
       const r=await marketAPI('moex_data',{path:url.replace('https://iss.moex.com','')},14000,quoteRequest);
@@ -1957,11 +1969,15 @@ async function moexJSON(url, validate = j => j && typeof j === 'object', quoteRe
       if(!validate(r.data))throw new Error('empty_response');
       return {data:r.data,route:'сервер NAMA'};
     }catch(e){errors.server=marketError(e);}
+    // A successful HTTP exchange with an empty candle dataset is not a network failure.
+    // Do not query the identical MOEX endpoint again on the unreliable direct route.
+    if(candle&&['moex_empty_response','empty_response'].includes(errors.server))throw new Error('moex_empty_response');
+    if(candle&&Date.now()<moexHistoryDirectRetryAt)throw new Error('История Мосбиржи временно недоступна');
     try{
-      const j=await fetchJSON(url,6500,quoteRequest);
+      const j=await fetchJSON(url,6500,quoteRequest,kind);
       if(!validate(j))throw new Error('empty_response');
       return {data:j,route:'Мосбиржа напрямую'};
-    }catch(e){errors.direct=marketError(e);}
+    }catch(e){errors.direct=marketError(e);if(candle&&/^(network|timeout|HTTP (429|5\d\d))$/.test(errors.direct))moexHistoryDirectRetryAt=Date.now()+180000;}
     const msg='Сервер: '+errors.server+'; напрямую: '+errors.direct;
     if(quoteRequest)moexProblem=msg;throw new Error(msg);
   });
@@ -3513,7 +3529,7 @@ function capitalOther(){
   </div>`;
 }
 
-function oliveOther(){if(capitalDesktop())return capitalOther();const support=`<button class="row" data-act="feedback"><span class="icon" aria-hidden="true">${OLIVE_ICONS.message}</span><div class="main"><div class="title">Написать разработчику</div></div><span class="chev">›</span></button>`;return oliveSplit(oliveHeader('Ещё')+`<div class="hint">Инструменты и настройки</div>`,`<h2>Исламские финансы</h2><div class="group olive-tools">${oliveTool('committee','Шариатский комитет','Принципы отбора активов',OLIVE_ICONS.shield)}${oliveTool('zakat','Калькулятор закята','',OLIVE_ICONS.calc)}${oliveTool('purify','Очищение доходов','',OLIVE_ICONS.heart)}</div><h2>Инвестиции</h2><div class="group olive-tools">${oliveTool('income','Выплаты','',OLIVE_ICONS.calendar)}${oliveTool('passive','Пассивный доход','',OLIVE_ICONS.chart)}${ACCESS_URL?oliveTool('report','Отчёт в Telegram',reportCfg.enabled?'Включён':'Настроить уведомления',OLIVE_ICONS.message):''}</div><h2>Обучение и связь</h2><div class="group olive-tools">${oliveTool('lessons','Уроки','',OLIVE_ICONS.book)}${oliveTool('guide','Как открыть брокерский счёт','',OLIVE_ICONS.book)}${support}</div><p class="note">Цены Мосбиржи с задержкой, обновляются каждые 30 секунд. ${DISCLAIMER}</p><p class="note" style="text-align:center">NAMA Invest · ${APP_VERSION}</p>`);}
+function oliveOther(){if(capitalDesktop())return capitalOther();const support=`<button class="row" data-act="feedback"><span class="icon" aria-hidden="true">${OLIVE_ICONS.message}</span><div class="main"><div class="title">Написать разработчику</div></div><span class="chev">›</span></button>`;return oliveSplit(oliveHeader('Ещё')+`<div class="hint">Инструменты и настройки</div>`,`<h2>Исламские финансы</h2><div class="group olive-tools">${oliveTool('committee','Шариатский комитет','Принципы отбора активов',OLIVE_ICONS.shield)}${oliveTool('zakat','Калькулятор закята','',OLIVE_ICONS.calc)}${oliveTool('purify','Очищение доходов','',OLIVE_ICONS.heart)}</div><h2>Инвестиции</h2><div class="group olive-tools">${oliveTool('income','Выплаты','',OLIVE_ICONS.calendar)}${oliveTool('passive','Пассивный доход','',OLIVE_ICONS.chart)}${ACCESS_URL?oliveTool('report','Отчёт в Telegram',reportCfg.enabled?'Включён':'Настроить уведомления',OLIVE_ICONS.message):''}</div><h2>Обучение и связь</h2><div class="group olive-tools">${oliveTool('lessons','Уроки','',OLIVE_ICONS.book)}${oliveTool('guide','Как открыть брокерский счёт','',OLIVE_ICONS.book)}${support}</div><p class="note">Цены Мосбиржи с задержкой, обновляются каждые 60 секунд. ${DISCLAIMER}</p><p class="note" style="text-align:center">NAMA Invest · ${APP_VERSION}</p>`);}
 function oliveChooseAdd(){return `${backLink()}<h1>Добавить актив</h1><p class="hint">Выберите категорию. Вы записываете сделку в портфель, а не размещаете биржевой ордер.</p><div class="group">${OLIVE_SECS.map(s=>`<button class="row" data-go="${s==='cash'?'cash-edit':'edit'}" ${s==='cash'?'':`data-sec="${s}"`}><span class="sec-ic ic-${s}">${SEC_ICONS[s]}</span><span class="main"><span class="title">${OLIVE_NAMES[s]}</span></span><span class="chev">›</span></button>`).join('')}</div>`;}
 
 Object.assign(SCREENS,{home:oliveHome,assets:oliveAssets,analytics:oliveAnalytics,trades:oliveHistory,other:oliveOther,'choose-add':oliveChooseAdd});
@@ -4162,7 +4178,7 @@ function render(resetScroll = true, anim = null) {
   if (c.name === 'passive') drawPiChart();
   justAdded = null;
   if(inTelegram&&atLeast('6.1')){try{stack.length>1?tg.BackButton?.show():tg.BackButton?.hide();}catch(e){}}
-  if (resetScroll) window.scrollTo(0, 0);else window.scrollTo(0,oldScroll);
+  if (resetScroll) {window.scrollTo(0,0);if(capitalDesktop()&&document.scrollingElement)document.scrollingElement.scrollTop=0;}else window.scrollTo(0,oldScroll);
   if(previousMotion)moveMotionTracks(previousMotion);
   if(anim)enterMotion(anim);
 }
@@ -4416,6 +4432,12 @@ function rawSync(sec, id, period) {
       if(c&&!c.err) {const r=normalizeHistory(c);if(r.t.length>=2)rawCache[key]={...c,...r};}
     } catch(e) {}
   }
+  if(!rawCache[key]&&period==='1M'&&sec!=='crypto'){
+    const year=rawSync(sec,id,'1Y'),now=Date.now(),from=now-30*86400000;
+    if(year&&!year.err&&now-year.at<RAW_TTL&&year.t.length>=210&&year.t[0]<=from&&year.t.at(-1)>=now-5*86400000){
+      const part=sliceDays(year,30);if(part.t.length>=2)rawCache[key]={at:year.at,...part};
+    }
+  }
   return rawCache[key];
 }
 const toCur=(sec,v,cu)=>sec==='crypto'&&cu==='rub'?conv(v,'usd','rub'):v;
@@ -4463,23 +4485,37 @@ async function fetchRaw(sec, a, period, cu) {
     });
   }
   const points=period==='1D'?dayWindow({t,v}):{t,v};
-  return downsample(points.t,points.v);
+  return downsample(points.t,points.v,period==='1Y'?400:180);
 }
 
-// --- крипта: сначала Bybit, затем Binance (у обеих мягкие лимиты), в крайнем случае CoinGecko через очередь ---
+// История криптовалют: CoinGecko через очередь, затем Bybit, Binance и CryptoCompare.
 let bybitOk = true, bybitRetryAt=0;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let cgChain = Promise.resolve();
 // No automatic immediate retry on 429. Share the cooldown with the current-price route.
 function cgFetch(url) {
   const job = cgChain.then(()=>fetchJSON(url));
-  cgChain = job.then(()=>sleep(1500),()=>{});
+  cgChain = job.then(()=>sleep(1500),()=>sleep(1500));
   return job;
 }
 const BYBIT_IV = { '1D': ['5', 289], '1W': ['60', 168], '1M': ['240', 180], '1Y': ['D', 365] };
 let binanceOk = true, binanceRetryAt=0;
 const BINANCE_IV = { '1D': ['5m', 289], '1W': ['1h', 168], '1M': ['4h', 180], '1Y': ['1d', 365] };
 async function fetchCryptoHistory(a, period) {
+  const P=periodOf(period),g=histGroup(period);
+  let cgError=new Error(Date.now()<cgBlockedUntil?'rate_limited':'История криптовалюты временно недоступна');
+  // The live R5 check reached CoinGecko; the three alternatives failed. Use it first,
+  // while retaining every existing fallback and sharing a 30-day response for week/month.
+  if(Date.now()>=cgBlockedUntil&&Date.now()>=cgHistoryRetryAt)try{
+    const r=await histMemo('cg|'+a.cg+'|'+g,async()=>{
+      const j=await cgFetch('https://api.coingecko.com/api/v3/coins/'+a.cg+'/market_chart?vs_currency=usd&days='+(g==='day'?1:g==='h'?30:365));
+      const points=normalizeHistory({t:(j.prices||[]).map(x=>x[0]),v:(j.prices||[]).map(x=>x[1])});
+      if(points.t.length<2)throw new Error('empty_response');return points;
+    });
+    const part=period==='1D'?dayWindow(r):sliceDays(r,P.days);
+    if(part.t.length>=2)return part;
+    throw new Error('empty_response');
+  }catch(e){cgError=e;if(['network','timeout'].includes(marketError(e)))cgHistoryRetryAt=Date.now()+120000;}
   if (a.bybit && (bybitOk||Date.now()>=bybitRetryAt)) {
     try {
       const [iv, limit] = BYBIT_IV[period] || BYBIT_IV['1M'];
@@ -4499,9 +4535,8 @@ async function fetchCryptoHistory(a, period) {
       if (Array.isArray(rows) && rows.length > 1) {const result={t:rows.map(r=>period==='1D'?(Number(r[6])||+r[0]+300000):+r[0]),v:rows.map(r=>+r[4])};if(period!=='1D'||dayWindow(result).t.length>=2)return result;}
     } catch (e) { binanceOk = false; binanceRetryAt=Date.now()+120000; }
   }
-  const P = periodOf(period), g = histGroup(period);
   // CryptoCompare: щедрые бесплатные лимиты, один запрос на две вкладки периода
-  if (ccOk && a.ticker) {
+  if ((ccOk||Date.now()>=ccRetryAt) && a.ticker) {
     try {
       const r = await histMemo('cc|' + a.ticker + '|' + g, async () => {
         const j = await fetchJSON('https://min-api.cryptocompare.com/data/v2/' + (g === 'd' ? 'histoday' : 'histohour')
@@ -4514,28 +4549,21 @@ async function fetchCryptoHistory(a, period) {
       });
       if(period!=='1D')return sliceDays(r,P.days);
       const day=dayWindow(r);if(day.t.length>=2)return day;
-    } catch (e) { if (e instanceof TypeError) ccOk = false; }   // сеть или CORS — источник недоступен целиком
+    } catch (e) { if(['network','timeout','HTTP 429'].includes(marketError(e))){ccOk=false;ccRetryAt=Date.now()+120000;} }
   }
-  // CoinGecko: отдельные внутридневные данные, общая история недели/месяца и годовая история.
-  const r = await histMemo('cg|' + a.cg + '|' + g, async () => {
-    const j = await cgFetch('https://api.coingecko.com/api/v3/coins/' + a.cg + '/market_chart?vs_currency=usd&days=' + (g === 'day' ? 1 : g === 'h' ? 30 : 365));
-    const out = { t: [], v: [] };
-    (j.prices || []).forEach(([ms, val]) => { if (val > 0) { out.t.push(ms); out.v.push(val); } });
-    return out;
-  });
-  return period==='1D'?dayWindow(r):sliceDays(r,P.days);
+  throw cgError;
 }
 
-let ccOk = true;
+let ccOk = true, ccRetryAt=0, cgHistoryRetryAt=0;
 const histGroup = period => (period === '1D'?'day':period === '1W' || period === '1M' ? 'h' : 'd');
 const histMemos = {};
 // Один запрос на группу периодов: повторные обращения в течение 15 минут получают тот же ответ
 function histMemo(key, fn) {
   const m = histMemos[key];
-  if (m && Date.now() - m.at < RAW_TTL) return m.p;
-  const p = fn();
-  histMemos[key] = { at: Date.now(), p };
-  p.catch(() => { delete histMemos[key]; });
+  if(m&&(m.pending||Date.now()-m.at<(m.failed?120000:RAW_TTL)))return m.p;
+  const entry={at:Date.now(),pending:true,failed:false,p:null};
+  const p=Promise.resolve().then(fn);entry.p=p;histMemos[key]=entry;
+  p.then(()=>{entry.at=Date.now();entry.pending=false;},()=>{entry.at=Date.now();entry.pending=false;entry.failed=true;});
   return p;
 }
 function sliceDays(r, days) {
@@ -4695,7 +4723,7 @@ function assetSeries(sec, a, period, cu) {
   const fresh=sec==='crypto'?cryptoFresh.has(a.id):moexQuoteCurrent(a.id);
   const at=period==='1D'?dailyQuoteTime(sec,a.id):now;
   if((period==='1D'?at!==null:fresh)&&live&&at>t.at(-1)){t.push(at);v.push(live);}
-  return completeSeries(t,v,'');
+  return completeSeries(t,v,raw.retryAt?'История из кеша; последнее обновление не удалось.':'');
 }
 
 function chartSpec(el) {
@@ -4703,7 +4731,7 @@ function chartSpec(el) {
   if(kind==='asset-spark'){const a=findAsset(sec,el.dataset.id),cu=sec==='crypto'?'usd':'rub',period='1M';return {kind,cur:cu,needs:a?[{sec,a,period,cur:cu}]:[],build:()=>a?assetSeries(sec,a,period,cu):null};}
   if (kind === 'asset') {
     const a = findAsset(sec, el.dataset.id), cu = dispCur(sec);
-    return { kind, cur: cu, needs: [{ sec, a, period, cur: cu }], build: () => assetSeries(sec, a, period, cu) };
+    return { kind, cur: cu, needs: a?[{ sec, a, period, cur: cu }]:[], build: () => a?assetSeries(sec, a, period, cu):null };
   }
   const cu = kind === 'section' ? dispCur(sec) : 'rub';
   const only = kind === 'portfolio' ? null : sec;
@@ -4746,6 +4774,7 @@ function drawAny(el, spec, animate) {
     if (!spec.needs.length) return chartNote(el, storageUnsafe.size?'Портфель не полностью загружен. График недоступен.':'Для активов, внесённых вручную, графика нет: у них нет истории цен.');
     if (bad.length === spec.needs.length) {
       const r = bad[0], src = spec.needs[0].sec === 'crypto' ? 'биржи и CoinGecko' : 'Мосбиржа';
+      if(r.msg==='moex_empty_response')return chartNote(el,'Мосбиржа не вернула свечи за выбранный период. Попробуйте другой период.');
       return chartNote(el, 'Не удалось загрузить историю цен (' + src + ': ' + (r.err ? r.msg : 'пустой ответ') + '). Попробуем снова через пару минут.');
     }
   }
