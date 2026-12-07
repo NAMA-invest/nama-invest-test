@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://iss.moex.com https://api.coingecko.com https://www.cbr-xml-daily.ru https://api.bybit.com https://api.binance.com https://min-api.cryptocompare.com https://telegram.org; script-src 'sha256-MLo6UJmZd53P36AQSKMiH3NAwj7oBiUB25q6rkiFnhk=' 'sha256-1Sijo1tV0UBYNYbqki5ou+nfI3LH1u7j38T7Zb01ms8=' https://telegram.org/js/telegram-web-app.js; script-src-attr 'none'">
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://iss.moex.com https://api.coingecko.com https://www.cbr-xml-daily.ru https://api.bybit.com https://api.binance.com https://min-api.cryptocompare.com https://telegram.org; script-src 'sha256-MLo6UJmZd53P36AQSKMiH3NAwj7oBiUB25q6rkiFnhk=' 'sha256-ghbivo6WQekA3pSwS2EVMOpDgvgltw6FTByPCZMPEQk=' https://telegram.org/js/telegram-web-app.js; script-src-attr 'none'">
 <title>NAMA Invest TEST</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -1318,10 +1318,30 @@ html[data-capital="1"] #app .cap-chart-panel .cap-bar{transform-box:fill-box;tra
 /* Isolated public test build marker. */
 #nama-test-label{position:fixed;right:8px;bottom:calc(var(--nav-height,80px) + 5px);z-index:15;border-radius:8px;padding:4px 8px;background:#535D3B;color:#fff;font-size:10px;font-weight:600;pointer-events:none;opacity:.92;}
 html[data-capital="1"] #nama-test-label{bottom:8px;}
+
+/* Desktop test: stable layout while loading and switching; leave mobile untouched. */
+@media (min-width:768px) and (hover:hover) and (pointer:fine){
+html[data-capital="1"]{scrollbar-width:none;overflow-anchor:none;}
+html[data-capital="1"]::-webkit-scrollbar{display:none;}
+html[data-capital="1"] #nav button:is(:active,.nama-pressed),html[data-capital="1"] #app :is(.seg button,.olive-section-tabs button,.an-tabs button):is(:active,.nama-pressed){transform:none;}
+html[data-capital="1"] #nav button svg{transition:color 130ms ease,background-color 130ms ease;}
+html[data-capital="1"] #app .chart[data-chart="section"]{min-height:286px;}
+html[data-capital="1"] #app .chart[data-chart="asset"]{min-height:316px;}
+html[data-capital="1"] #app .chart[data-chart="portfolio"][data-chart-style="capital"]{min-height:326px;}
+html[data-capital="1"] #app .chart[data-chart]{transition:none;overflow-anchor:none;}
+html[data-capital="1"] #app .chart.loading{opacity:1;}
+html[data-capital="1"] #app .chart.loading:empty{height:auto;animation:none;background:transparent;}
+html[data-capital="1"] #app .chart[data-chart] .chart-empty{min-height:180px;}
+html[data-capital="1"] #app .chart .cap-loading-status{display:grid;place-items:center;min-height:180px;text-align:center;padding:16px;color:var(--hint);font-size:13px;}
+}
+/* R3 desktop-only control; no new DOM on phones. */
+.cap-fullscreen-btn{flex:none;}
+.cap-fullscreen-btn:disabled{opacity:.55;cursor:wait;}
+.cap-fullscreen-fallback{display:flex;justify-content:flex-end;margin-bottom:8px;}
 </style>
 </head>
 <body>
-<div id="nama-test-label" role="note">TEST · Учебный портфель</div>
+<div id="nama-test-label" role="note">TEST · Учебный портфель · R3</div>
 <div id="splash" aria-hidden="true"><div class="sp-in">
   <svg class="sp-star" viewBox="0 0 120 120"><g class="sp-turn">
     <rect class="sp-sq" pathLength="1" x="30" y="30" width="60" height="60"/>
@@ -1443,7 +1463,7 @@ const NAMA = (() => {
 // =====================================================================
 
 // Номер версии — виден внизу раздела «Другое». Меняется при каждом обновлении.
-const APP_VERSION = '2.5.7';
+const APP_VERSION = '2.5.8'; // test R3 only
 
 // Шариатский комитет — экран в разделе «Другое».
 // Пока список пуст, в приложении написано, что состав и заключения скоро появятся.
@@ -3650,6 +3670,7 @@ const ACTIONS = {
   'cap-hist-page':el=>capitalHistoryAction(el,'page'),
   'cap-asset-filter':el=>capitalAssetAction(el),
   'cap-asset-sort':el=>capitalAssetAction(el,true),
+  'desktop-fullscreen':()=>desktopFullscreenRequest(true),
   back,
   'an-mode':el=>{if(cur().name==='analytics'&&['structure','result','payouts'].includes(el.dataset.v)){if(cur().mode===el.dataset.v)return;cur().mode=el.dataset.v;hapticSelect();render(false,'filter');window.scrollTo(0,0);}},
   'retry-prices':el=>{if(!refreshing){el.disabled=true;el.textContent='Загружаем…';fxAt=0;cryptoAttemptAt=0;refreshPrices();}},
@@ -3688,6 +3709,16 @@ const ACTIONS = {
   period: el => {
     if (chartPeriod === el.dataset.v) return;
     const idx = PERIODS.findIndex(p => p.id === el.dataset.v);
+    if(capitalDesktop()){
+      if(idx<0)return;
+      chartPeriod=el.dataset.v;oliveBarChoice=null;scrubbing=false;
+      app.querySelectorAll('.seg').forEach(seg=>{
+        const buttons=[...seg.querySelectorAll('button[data-act="period"]')];if(!buttons.length)return;
+        seg.classList.remove('motion-seg');seg.style.setProperty('--i',String(idx));
+        buttons.forEach(b=>{const on=b.dataset.v===chartPeriod;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});
+      });
+      chartAnimate=false;mountCharts();return;
+    }
     slideSeg(el, idx, () => { chartPeriod = el.dataset.v; oliveBarChoice=null; chartAnimate = true; render(false); });
   },
   'open-doc': el => {
@@ -3845,13 +3876,7 @@ function moveMotionTracks(prev){if(reduceMotion())return;for(const sel of motion
 }}
 function enterMotion(anim){
   if(reduceMotion())return;
-  if(capitalDesktop()){
-    const candidates=[...app.querySelectorAll('.cap-panel,.cap-tile')].filter(el=>!el.parentElement.closest('.cap-panel,.cap-tile'));
-    const visible=candidates.filter(el=>{const r=el.getBoundingClientRect();return r.top<innerHeight&&r.bottom>0;}).slice(0,8);
-    // Animate only individual panels; never the navigation, header, or parent grid.
-    visible.forEach((el,i)=>{if(typeof el.animate==='function')el.animate([{transform:'translateY(6px)'},{transform:'translateY(0px)'}],{duration:240,delay:Math.min(i*16,64),easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});});
-    return;
-  }
+  if(capitalDesktop())return; // desktop navigation stays spatially stable
   const top=app.querySelector('.olive-top'),sheet=app.querySelector('.olive-sheet');
   const visible=el=>!el.matches('.brandbar,.olive-section-tabs,.an-tabs,.olive-filter,.ed-actions,.trade-fields,details,script');
   const interactive='button,a,input,select,textarea,summary,[role=button]';
@@ -3978,7 +4003,7 @@ function render(resetScroll = true, anim = null) {
   clearTimeout(dataRenderTimer);dataRenderTimer=0;
   if(anim&&!reduceMotion())motionUntil=Date.now()+720;
   const c = cur();
-  const previousMotion=!reduceMotion()&&(anim||document.getElementById('nav')?.querySelector('.motion-highlight'))?motionSnapshot():null;
+  const previousMotion=!capitalDesktop()&&!reduceMotion()&&(anim||document.getElementById('nav')?.querySelector('.motion-highlight'))?motionSnapshot():null;
   if(!previousMotion)clearMotionTrack(document.getElementById('nav'));
   if(resetScroll || c.name!=='home') oliveBarChoice=null;
   const oldScroll=window.scrollY,wasOpen=sel=>{const el=app.querySelector(sel);return !resetScroll&&!!(el&&(detailMotion.get(el)?.open??el.open));},chartOpen=wasOpen(".olive-chart-details"),marketOpen=wasOpen(".olive-market"),piMoreOpen=wasOpen(".pi-more");
@@ -3993,6 +4018,7 @@ function render(resetScroll = true, anim = null) {
   const capSearchSelection=capSearchFocus?[document.activeElement.selectionStart,document.activeElement.selectionEnd]:null;
   app.innerHTML = screen(c);
   if(capitalDesktop())capitalInnerLayout(c);
+  mountDesktopFullscreenButton();
   if(capSearchFocus){const search=$('#cap-asset-search');search?.focus({preventScroll:true});if(capSearchSelection&&capSearchSelection[0]!=null)search?.setSelectionRange(...capSearchSelection);}
   if(capHistoryFocus)document.getElementById(capHistoryFocus)?.focus({preventScroll:true});
   app.classList.toggle("capital-home",!!app.querySelector(".cap-header"));
@@ -4582,19 +4608,27 @@ function chartSpec(el) {
   };
 }
 
+const desktopChartRequests=new WeakMap();
 function mountCharts() {
-  const animate = chartAnimate && !reduceMotion();
+  const desktop=capitalDesktop();
+  const animate = chartAnimate && !reduceMotion() && !desktop;
   chartAnimate = false;
   app.querySelectorAll('[data-chart]').forEach(el => {
     const spec = chartSpec(el);
+    const request={};if(desktop)desktopChartRequests.set(el,request);
     const cached = spec.needs.every(n => rawSync(n.sec, n.a.id, n.period, n.cur));
     const fresh = spec.needs.every(n => isFresh(rawSync(n.sec, n.a.id, n.period, n.cur)));
-    if (cached) drawAny(el, spec, animate); else el.classList.add('loading');
+    if (cached) drawAny(el, spec, animate); else {
+      el.classList.add('loading');
+      if(desktop&&el.matches('.chart')){
+        el.innerHTML='<div class="cap-loading-status" role="status">Загрузка истории котировок…</div>';
+      }
+    }
     if (fresh) return;
     Promise.all(spec.needs.map(ensureRaw)).then(() => {
-      if (!el.isConnected || scrubbing) return;
+      if (!el.isConnected || scrubbing || (desktop&&desktopChartRequests.get(el)!==request)) return;
       el.classList.remove('loading');
-      drawAny(el, spec, !cached && !reduceMotion());
+      drawAny(el, spec, !desktop && !cached && !reduceMotion());
     });
   });
 }
@@ -4888,6 +4922,59 @@ function goFullscreen() {
 document.addEventListener('click', () => { if (isPhone() && !tg.isFullscreen) goFullscreen(); }, { capture: true, once: true });
 
 
+// TEST R3: request native Telegram fullscreen once, including narrow desktop windows.
+// Phone fullscreen behavior above is intentionally unchanged.
+const DESKTOP_FULLSCREEN_PLATFORMS = new Set(['tdesktop','macos','unigram','windows','linux']);
+const desktopTelegram = () => inTelegram && DESKTOP_FULLSCREEN_PLATFORMS.has(String(tg.platform).toLowerCase());
+const desktopFullscreenSupported = () => desktopTelegram() && atLeast('8.0') && typeof tg.requestFullscreen === 'function';
+const DESKTOP_EXPAND_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>';
+const DESKTOP_COLLAPSE_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h5V3m8 0v5h5M8 21v-5H3m13 5v-5h5"/></svg>';
+let desktopFullPending=false, desktopFullManual=false, desktopFullUnavailable=false, desktopFullTimer=0, desktopFullStarted=false;
+function desktopFullscreenNotice(){
+  alertMsg('Telegram не смог изменить полноэкранный режим. Попробуйте развернуть окно приложения средствами Telegram или операционной системы.');
+}
+function syncDesktopFullscreenButton(){
+  if(!desktopTelegram())return;
+  const on=!!tg.isFullscreen;
+  const label=on?'Выйти из полноэкранного режима':'Развернуть на весь экран';
+  app.querySelectorAll('[data-act="desktop-fullscreen"]').forEach(b=>{
+    b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',String(on));
+    b.disabled=desktopFullPending;b.innerHTML=on?DESKTOP_COLLAPSE_ICON:DESKTOP_EXPAND_ICON;
+  });
+}
+function mountDesktopFullscreenButton(){
+  if(!desktopTelegram())return;
+  const b=document.createElement('button');b.type='button';b.className='icon-btn cap-fullscreen-btn';b.dataset.act='desktop-fullscreen';
+  const host=app.querySelector('.cap-header .cap-actions,.brandbar .bb-btns');
+  if(host)host.append(b);else {const row=document.createElement('div');row.className='cap-fullscreen-fallback';row.append(b);app.prepend(row);}
+  syncDesktopFullscreenButton();
+}
+function desktopFullscreenSettled(error){
+  const manual=desktopFullManual;
+  clearTimeout(desktopFullTimer);desktopFullPending=false;desktopFullManual=false;
+  if(error==='UNSUPPORTED')desktopFullUnavailable=true;
+  syncDesktopFullscreenButton();
+  if(manual&&error&&error!=='ALREADY_FULLSCREEN')desktopFullscreenNotice();
+}
+function desktopFullscreenRequest(manual=false){
+  if(!desktopTelegram()||desktopFullPending)return;
+  const exit=manual&&!!tg.isFullscreen;
+  if(!manual&&tg.isFullscreen)return;
+  if(!desktopFullscreenSupported()||desktopFullUnavailable||(exit&&typeof tg.exitFullscreen!=='function')){if(manual)desktopFullscreenNotice();return;}
+  desktopFullPending=true;desktopFullManual=manual;syncDesktopFullscreenButton();
+  // Some clients never return a fullscreen event. Unlock the button without retrying automatically.
+  desktopFullTimer=setTimeout(()=>desktopFullscreenSettled(tg.isFullscreen===!exit?null:'TIMEOUT'),3000);
+  try { if(exit)tg.exitFullscreen();else tg.requestFullscreen(); }
+  catch(e){desktopFullscreenSettled('FAILED');}
+}
+function initDesktopFullscreen(){
+  if(!desktopTelegram()||desktopFullStarted)return;
+  desktopFullStarted=true;
+  try{tg.onEvent('fullscreenChanged',()=>{desktopFullscreenSettled(null);applyInsets();});}catch(e){}
+  try{tg.onEvent('fullscreenFailed',e=>desktopFullscreenSettled(e?.error||'FAILED'));}catch(e){}
+  desktopFullscreenRequest();
+}
+
 // ---------- заставка ----------
 const SPLASH_BG = { light: '#222521', dark: '#222521' };
 function splashHeader() {
@@ -5023,6 +5110,7 @@ async function init() {
     try{tg.ready();}catch(e){}
     try{tg.expand();}catch(e){}
     goFullscreen();
+    initDesktopFullscreen();
     applyInsets();
     ['safeAreaChanged', 'contentSafeAreaChanged', 'fullscreenChanged', 'viewportChanged']
       .forEach(ev => { try { tg.onEvent(ev, applyInsets); } catch (e) {} });
