@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://iss.moex.com https://api.coingecko.com https://www.cbr-xml-daily.ru https://api.bybit.com https://api.binance.com https://min-api.cryptocompare.com https://telegram.org; script-src 'sha256-MLo6UJmZd53P36AQSKMiH3NAwj7oBiUB25q6rkiFnhk=' 'sha256-coBa6CFFFAKrjV6ho3Od/+/d+PQ3qWh1EMKGOvmiT14=' https://telegram.org/js/telegram-web-app.js; script-src-attr 'none'">
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://iss.moex.com https://api.coingecko.com https://www.cbr-xml-daily.ru https://api.bybit.com https://api.binance.com https://min-api.cryptocompare.com https://telegram.org; script-src 'sha256-MLo6UJmZd53P36AQSKMiH3NAwj7oBiUB25q6rkiFnhk=' 'sha256-WUbT5vBKLC+S+RsGBlZcOJE3XdITN2wxuuguHzhg75I=' https://telegram.org/js/telegram-web-app.js; script-src-attr 'none'">
 <title>NAMA Invest TEST</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -1389,7 +1389,7 @@ html[data-capital="1"] #app.olive-home .cap-assets .row{padding:6px 0;min-height
 </style>
 </head>
 <body>
-<div id="nama-test-label" role="note">TEST · Учебный портфель · R4</div>
+<div id="nama-test-label" role="note">TEST · Учебный портфель · R5</div>
 <div id="splash" aria-hidden="true"><div class="sp-in">
   <svg class="sp-star" viewBox="0 0 120 120"><g class="sp-turn">
     <rect class="sp-sq" pathLength="1" x="30" y="30" width="60" height="60"/>
@@ -1511,7 +1511,7 @@ const NAMA = (() => {
 // =====================================================================
 
 // Номер версии — виден внизу раздела «Другое». Меняется при каждом обновлении.
-const APP_VERSION = '2.5.8'; // test R4 only
+const APP_VERSION = '2.5.9'; // test R5 only
 
 // Шариатский комитет — экран в разделе «Другое».
 // Пока список пуст, в приложении написано, что состав и заключения скоро появятся.
@@ -1530,6 +1530,7 @@ const COMMITTEE = {
 const SUPPORT_USERNAME = '';
 // Закрытый доступ: адрес функции в Yandex Cloud. Пусто — приложение открыто всем.
 const ACCESS_URL = ''; // TEST: no production backend
+const MARKET_URL = ''; // TEST: optional read-only server, never used for storage or reports
 const BOT_USERNAME = ''; // TEST: no production bot links
 
 // Статусы: 'ok' — разрешено, 'review' — на перепроверке, 'pending' — ждёт заключения.
@@ -1893,7 +1894,53 @@ try {
   moexAt = Number(c.at) || 0;
   for (const id of moexIds) if (Number.isFinite(c.p?.[id]) && c.p[id]>0) prices[id]=c.p[id];
 } catch(e) {}
-const fetchJSON = (url,timeout=8000) => NAMA.json(url,{},timeout);
+// All market HTTP requests share a bounded scheduler. A queued job has no network timer yet.
+// Background history may occupy at most two slots; during a price refresh no new background starts.
+const marketJobs=[], marketTrace=[];
+let marketActive=0, marketBackground=0, cgBlockedUntil=0;
+function pumpMarket(){
+  while(marketActive<4){
+    let i=marketJobs.findIndex(j=>j.priority);
+    if(i<0){if(refreshing||marketBackground>=2)return;i=marketJobs.findIndex(j=>!j.priority);}
+    if(i<0)return;
+    const j=marketJobs.splice(i,1)[0];marketActive++;if(!j.priority)marketBackground++;
+    const wait=Math.round(performance.now()-j.queued),start=performance.now();
+    let outcome='ok';
+    Promise.resolve().then(j.run).then(v=>{if(j.source.startsWith('NAMA:')&&(v?.status!=='approved'||!v.ok))outcome=marketError(v?.error||v?.status||'empty_response');return v;}).catch(e=>{outcome=marketError(e);throw e;}).then(j.resolve,j.reject).finally(()=>{
+      marketTrace.push({source:j.source,priority:j.priority?'prices':'history',wait_ms:wait,network_ms:Math.round(performance.now()-start),result:outcome});
+      if(marketTrace.length>80)marketTrace.shift();marketActive--;if(!j.priority)marketBackground--;pumpMarket();
+    });
+  }
+}
+function queueMarket(source,priority,run){
+  return new Promise((resolve,reject)=>{marketJobs.push({source,priority,run,resolve,reject,queued:performance.now()});pumpMarket();});
+}
+function cgBackoff(header,now=Date.now()){
+  const n=header!=null&&String(header).trim()!==''?Number(header):NaN;
+  const delay=Number.isFinite(n)&&n>=0?n*1000:Date.parse(header)-now;
+  return now+Math.max(60000,Number.isFinite(delay)?delay:0);
+}
+function marketJSON(url,options={},timeout=8000,priority=false,source=''){
+  const host=new URL(url).hostname, cg=host==='api.coingecko.com';
+  return queueMarket(source||host,priority,async()=>{
+    if(cg&&Date.now()<cgBlockedUntil)throw new Error('rate_limited');
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout);
+    try{
+      const r=await fetch(url,{cache:'no-store',...options,signal:ctrl.signal});
+      if(!r.ok){if(cg&&r.status===429)cgBlockedUntil=Math.max(cgBlockedUntil,cgBackoff(r.headers?.get('Retry-After')));throw new Error('HTTP '+r.status);}
+      return await r.json();
+    }finally{clearTimeout(timer);}
+  });
+}
+const fetchJSON = (url,timeout=8000,priority=false) => marketJSON(url,{},timeout,priority);
+function marketServerAvailable(){return !!(MARKET_URL&&inTelegram&&tg.initData);}
+async function marketAPI(action,extra={},timeout=14000,priority=false){
+  if(!['moex_data','crypto_data','fx_data'].includes(action)||!marketServerAvailable())throw new Error('outside');
+  return marketJSON(MARKET_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({...action==='moex_data'?{path:extra.path}:{},initData:tg.initData,action})},timeout,priority,'NAMA:'+action);
+}
+// Diagnostics are local and contain no URLs, credentials or portfolio data.
+function marketDiagnostics(){return {active:marketActive,queued:marketJobs.length,coingecko_pause_seconds:Math.max(0,Math.ceil((cgBlockedUntil-Date.now())/1000)),received_moex:moexFresh.size,expected_moex:moexIds.size,received_crypto:cryptoFresh.size,requests:marketTrace.slice()};}
+
 const issRows = NAMA.rows;
 const firstPositive = NAMA.positive;
 const moexFlight=NAMA.singleFlight();
@@ -1901,13 +1948,22 @@ const moexFlight=NAMA.singleFlight();
 let moexProblem='',moexRoutes=new Set();
 function marketError(e){const m=String(e?.message||e||'');return /^(?:HTTP \d+|moex_[a-z0-9_]+|rate_limited|unknown_action|invalid|rejected|pending|none|error|timeout|outside|empty_response)$/.test(m)?m:e?.name==='AbortError'?'timeout':'network';}
 async function moexJSON(url, validate = j => j && typeof j === 'object', quoteRequest=false) {
-  const result=await moexFlight(url,async()=>{
-    const errors={};
-    const server=async()=>{try{const r=await apiCall('moex_data',{path:url.replace('https://iss.moex.com','')},10000);if(r.status!=='approved'||!r.ok)throw new Error(r.error||r.status||'empty_response');if(!validate(r.data))throw new Error('empty_response');return {data:r.data,route:'сервер NAMA'};}catch(e){errors.server=marketError(e);throw e;}};
-    const direct=async()=>{try{const j=await fetchJSON(url,6500);if(!validate(j))throw new Error('empty_response');return {data:j,route:'Мосбиржа напрямую'};}catch(e){errors.direct=marketError(e);throw e;}};
-    let done=false;
-    try {const result=await Promise.any([server(),sleep(quoteRequest?350:900).then(()=>{if(done)throw new Error('cancelled');return direct();})]);done=true;return result;}
-    catch(e){const msg='Сервер: '+(errors.server||'network')+'; напрямую: '+(errors.direct||'network');if(quoteRequest)moexProblem=msg;throw new Error(msg);}
+  const result=await moexFlight((quoteRequest?'price|':'history|')+url,async()=>{
+    const errors={server:'outside'};
+    // Server first; never launch a second transport while the first is still running.
+    if(marketServerAvailable())try{
+      const r=await marketAPI('moex_data',{path:url.replace('https://iss.moex.com','')},14000,quoteRequest);
+      if(r.status!=='approved'||!r.ok)throw new Error(r.error||r.status||'empty_response');
+      if(!validate(r.data))throw new Error('empty_response');
+      return {data:r.data,route:'сервер NAMA'};
+    }catch(e){errors.server=marketError(e);}
+    try{
+      const j=await fetchJSON(url,6500,quoteRequest);
+      if(!validate(j))throw new Error('empty_response');
+      return {data:j,route:'Мосбиржа напрямую'};
+    }catch(e){errors.direct=marketError(e);}
+    const msg='Сервер: '+errors.server+'; напрямую: '+errors.direct;
+    if(quoteRequest)moexProblem=msg;throw new Error(msg);
   });
   if(!validate(result.data)) throw new Error('Неполный ответ Мосбиржи');
   if(quoteRequest){moexRoutes.add(result.route);moexRoute=[...moexRoutes].join(' / ');}return result.data;
@@ -1942,9 +1998,9 @@ async function loadStockPrices() {
   try{const j=await moexJSON(base+'.json'+suffix+'&securities='+assets.map(a=>a.ticker).join(',')+'&limit=100',j=>valid(j,assets),true);stockRows(j,assets);batch=assets.some(a=>moexFresh.has(a.id));}catch(e){}
   const missing=assets.filter(a=>!moexFresh.has(a.id)).sort((a,b)=>Number(pf.stocks.some(p=>p.a===b.id))-Number(pf.stocks.some(p=>p.a===a.id)));
   const single=async a=>stockRows(await moexJSON(base+'/'+a.ticker+'.json'+suffix,j=>valid(j,[a]),true),[a]);
-  // Probe at most 3 individual symbols when the entire batch fails. Continue only on success.
-  if(!batch&&missing.length){const probe=missing.splice(0,3);await Promise.allSettled(probe.map(single));if(!probe.some(a=>moexFresh.has(a.id)))throw new Error('Мосбиржа недоступна');}
-  for(let i=0;i<missing.length;i+=4)await Promise.allSettled(missing.slice(i,i+4).map(single));
+  // One probe after a wholly failed batch; do not flood a failed provider.
+  if(!batch&&missing.length){const probe=missing.shift();await Promise.allSettled([single(probe)]);if(!moexFresh.has(probe.id))throw new Error('Мосбиржа недоступна');}
+  for(let i=0;i<missing.length;i+=2){const group=missing.slice(i,i+2);await Promise.allSettled(group.map(single));if(!group.some(a=>moexFresh.has(a.id)))break;}
   if(assets.some(a=>!moexFresh.has(a.id)))throw new Error('Неполные котировки акций');
 }
 async function loadSukukPrices() {
@@ -1983,16 +2039,14 @@ async function loadCryptoPrices() {
   }
   cryptoAttemptAt=Date.now(); cryptoFresh.clear();cryptoVerified.clear(); cryptoRoute='';
   const ids = CATALOG.crypto.map(a=>a.cg).join(',');
-  try {
-    const j=await fetchJSON('https://api.coingecko.com/api/v3/simple/price?ids='+ids+'&vs_currencies=rub,usd&include_24hr_change=true&include_last_updated_at=true',6000);
+  if(marketServerAvailable())try{
+    const r=await marketAPI('crypto_data',{},14000,true);
+    if(r.status==='approved'&&r.ok)applyCryptoQuotes(r.data,'через сервер');
+  }catch(e){}
+  if(cryptoFresh.size!==cryptoIds.size)try{
+    const j=await fetchJSON('https://api.coingecko.com/api/v3/simple/price?ids='+ids+'&vs_currencies=rub,usd&include_24hr_change=true&include_last_updated_at=true',6000,true);
     applyCryptoQuotes(j,'напрямую');
-  } catch(e) {}
-  if(cryptoFresh.size!==cryptoIds.size) {
-    try {
-      const r=await apiCall('crypto_data',{});
-      if(r.status==='approved' && r.ok) applyCryptoQuotes(r.data,'через сервер');
-    } catch(e) {}
-  }
+  }catch(e){}
   const rates=[...cryptoFresh].map(id=>prices[id]/pricesUsd[id]).filter(v=>Number.isFinite(v)&&v>0).sort((a,b)=>a-b);
   if(rates.length) {
     const i=Math.floor(rates.length/2);
@@ -2021,8 +2075,8 @@ async function loadFx() {
   fxFresh.clear();fxSourceDate.clear();const r={},p={};let date='';
   const accept=j=>{if(!j||typeof j!=='object')return;for(const code in CASH_CUR){const v=j.Valute?.[code];if(!v||!firstPositive(v.Value)||!firstPositive(v.Nominal))continue;r[code]=v.Value/v.Nominal;delete p[code];if(firstPositive(v.Previous))p[code]=v.Previous/v.Nominal;fxSourceDate.set(code,typeof j.Date==='string'?j.Date.slice(0,10):'');}if(typeof j.Date==='string'&&NAMA.dateOK(j.Date.slice(0,10)))date=j.Date.slice(0,10);};
   const complete=()=>Object.keys(CASH_CUR).every(c=>c==='RUB'||firstPositive(r[c]));
-  try{accept(await fetchJSON('https://www.cbr-xml-daily.ru/daily_json.js',4500));}catch(e){}
-  if(!complete())try{const res=await apiCall('fx_data',{},10000);if(res.status==='approved'&&res.ok)accept(res.data);}catch(e){}
+  if(marketServerAvailable())try{const res=await marketAPI('fx_data',{},14000,true);if(res.status==='approved'&&res.ok)accept(res.data);}catch(e){}
+  if(!complete())try{accept(await fetchJSON('https://www.cbr-xml-daily.ru/daily_json.js',4500,true));}catch(e){}
   if(Object.keys(r).length){fx={...fx,...r};for(const code of Object.keys(r)){delete fxPrev[code];if(p[code]>0){fxPrev[code]=p[code];fxFresh.add(code);}}if(date)fxDate=date;try{testLocal.setItem('fx',JSON.stringify({r:fx,p:fxPrev,d:fxDate}));}catch(e){}}
   if(!complete())throw new Error('Неполные курсы валют');
   fxAt=Date.now();
@@ -2054,7 +2108,7 @@ async function refreshPrices() {
   refreshing=true;
   try {
     const old = Object.assign({},prices);
-    moexFresh.clear(); moexPrevious.clear(); moexQuoteAt.clear(); moexRoutes.clear(); moexProblem='';
+    moexFresh.clear(); moexPrevious.clear(); moexQuoteAt.clear(); moexRoutes.clear(); moexProblem=''; moexRoute='';
     const [st,su,cr,fxr]=await Promise.allSettled([loadStockPrices(),loadSukukPrices(),loadCryptoPrices(),loadFx()]);
     priceErr.moex=st.status==='rejected'||su.status==='rejected';
     priceErr.cg=cr.status==='rejected'; priceErr.fx=fxr.status==='rejected';
@@ -2069,14 +2123,14 @@ async function refreshPrices() {
     refreshing=false;
     if(!scrubbing&&!tradeBusy&&['home','assets','analytics','sukuk','stocks','crypto','asset','cash'].includes(cur().name)) requestDataRender();
     flashes={};
-  } finally {refreshing=false;}
+  } finally {refreshing=false;pumpMarket();}
 }
 const flashCls = id => (flashes[id] ? 'flash-' + flashes[id] : '');
 function priceAlert() {
   const problem=priceErr.moex||priceErr.cg||priceErr.fx;
   if(storageUnsafe.size||!pricesAt)return `<div class="market-status ${storageUnsafe.size?'problem':''}" role="status">${esc(priceStatus())}</div>`;
   const summary=problem?'Часть котировок недоступна':moexPrevious.size?'Котировки · есть предыдущие цены':'Котировки и источники';
-  return `<details class="olive-market ${problem?'problem':''}"><summary>${summary}</summary><p>${esc(priceStatus())}</p>${problem?`<button class="price-retry" data-act="retry-prices" ${refreshing?'disabled':''}>Повторить загрузку</button>`:''}</details>`;
+  return `<details class="olive-market ${problem?'problem':''}"><summary>${summary}</summary><p>${esc(priceStatus())}</p>${problem?`<button class="price-retry" data-act="retry-prices" ${refreshing?'disabled':''}>Повторить загрузку</button>`:''}<button class="price-retry" data-act="market-diag">Диагностика сети</button></details>`;
 }
 function priceStatus() {
   if(storageUnsafe.size) return 'Часть портфеля не загрузилась. Перезапустите приложение. Изменения в этих разделах заблокированы.';
@@ -2091,6 +2145,8 @@ function priceStatus() {
   if(priceErr.cg) s+=' CoinGecko: получено '+cryptoFresh.size+' из '+cryptoIds.size+' котировок. Остальные — сохранённые или введённые вручную.';
   else s+=' CoinGecko · '+cryptoRoute+'.';
   if(priceErr.fx) s+=' Курсы валют неполные или недоступны.';
+  if(moexAt&&priceErr.moex)s+=' Последнее полное получение Мосбиржи: '+new Date(moexAt).toLocaleString('ru-RU')+'.';
+  if(cgBlockedUntil>Date.now())s+=' CoinGecko: временная пауза после ограничения запросов.';
   if(pf.cash.some(p=>!fxRate(p.cur))||SECTIONS.some(sec=>pf[sec].some(p=>!Number.isFinite(priceOf(p))||!Number.isFinite(costOf(p))))) s+=' Часть сумм недоступна без курса валюты; вместо неверного итога показан прочерк.';
   return s;
 }
@@ -3722,6 +3778,7 @@ const ACTIONS = {
   'desktop-fullscreen':()=>desktopFullscreenRequest(true),
   back,
   'an-mode':el=>{if(cur().name==='analytics'&&['structure','result','payouts'].includes(el.dataset.v)){if(cur().mode===el.dataset.v)return;cur().mode=el.dataset.v;hapticSelect();render(false,'filter');window.scrollTo(0,0);}},
+  'market-diag':el=>{const d=el.closest('details');let t=d.querySelector('textarea');if(!t){t=document.createElement('textarea');t.readOnly=true;t.rows=12;t.setAttribute('aria-label','Диагностика сети');t.style.width='100%';d.append(t);}t.value=JSON.stringify(marketDiagnostics(),null,2);t.focus();t.select();},
   'retry-prices':el=>{if(!refreshing){el.disabled=true;el.textContent='Загружаем…';fxAt=0;cryptoAttemptAt=0;refreshPrices();}},
   'an-select':el=>{if(cur().name==='analytics'){cur().selected=cur().selected===el.dataset.v||el.dataset.v==='all'?null:el.dataset.v;render(false);}},
   'olive-filter':el=>{if(oliveHistoryFilter===el.dataset.v)return;oliveHistoryFilter=el.dataset.v;hapticSelect();render(false,'filter');},
@@ -4362,7 +4419,7 @@ function rawSync(sec, id, period) {
   return rawCache[key];
 }
 const toCur=(sec,v,cu)=>sec==='crypto'&&cu==='rub'?conv(v,'usd','rub'):v;
-const isFresh = c => !!c && Date.now() - c.at < (c.err ? 120000 : RAW_TTL);
+const isFresh = c => !!c && (Date.now() < (c.retryAt||0) || Date.now() - c.at < (c.err ? 120000 : RAW_TTL));
 
 function downsample(t, v, max = 180) {
   if (t.length <= max) return { t, v };
@@ -4410,20 +4467,20 @@ async function fetchRaw(sec, a, period, cu) {
 }
 
 // --- крипта: сначала Bybit, затем Binance (у обеих мягкие лимиты), в крайнем случае CoinGecko через очередь ---
-let bybitOk = true;
+let bybitOk = true, bybitRetryAt=0;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let cgChain = Promise.resolve();
-// CoinGecko бесплатно даёт мало запросов в минуту: шлём по одному, с паузой и одной повторной попыткой
+// No automatic immediate retry on 429. Share the cooldown with the current-price route.
 function cgFetch(url) {
-  const job = cgChain.then(() => fetchJSON(url)).catch(async () => { await sleep(5000); return fetchJSON(url); });
-  cgChain = job.catch(() => {}).then(() => sleep(1500));
+  const job = cgChain.then(()=>fetchJSON(url));
+  cgChain = job.then(()=>sleep(1500),()=>{});
   return job;
 }
 const BYBIT_IV = { '1D': ['5', 289], '1W': ['60', 168], '1M': ['240', 180], '1Y': ['D', 365] };
-let binanceOk = true;
+let binanceOk = true, binanceRetryAt=0;
 const BINANCE_IV = { '1D': ['5m', 289], '1W': ['1h', 168], '1M': ['4h', 180], '1Y': ['1d', 365] };
 async function fetchCryptoHistory(a, period) {
-  if (a.bybit && bybitOk) {
+  if (a.bybit && (bybitOk||Date.now()>=bybitRetryAt)) {
     try {
       const [iv, limit] = BYBIT_IV[period] || BYBIT_IV['1M'];
       const j = await fetchJSON('https://api.bybit.com/v5/market/kline?category=spot&symbol=' + a.bybit + '&interval=' + iv + '&limit=' + limit);
@@ -4433,14 +4490,14 @@ async function fetchCryptoHistory(a, period) {
         const result={t:rows.map(r=>+r[0]+(period==='1D'?300000:0)),v:rows.map(r=>+r[4])};
         if(period!=='1D'||dayWindow(result).t.length>=2)return result;
       }
-    } catch (e) { bybitOk = false; }      // недоступен из этой сети — пробуем другие источники
+    } catch (e) { bybitOk = false; bybitRetryAt=Date.now()+120000; }      // недоступен из этой сети — пробуем другие источники
   }
-  if (a.bybit && binanceOk) {
+  if (a.bybit && (binanceOk||Date.now()>=binanceRetryAt)) {
     try {
       const [iv, limit] = BINANCE_IV[period] || BINANCE_IV['1M'];
       const rows = await fetchJSON('https://api.binance.com/api/v3/klines?symbol=' + a.bybit + '&interval=' + iv + '&limit=' + limit);
       if (Array.isArray(rows) && rows.length > 1) {const result={t:rows.map(r=>period==='1D'?(Number(r[6])||+r[0]+300000):+r[0]),v:rows.map(r=>+r[4])};if(period!=='1D'||dayWindow(result).t.length>=2)return result;}
-    } catch (e) { binanceOk = false; }
+    } catch (e) { binanceOk = false; binanceRetryAt=Date.now()+120000; }
   }
   const P = periodOf(period), g = histGroup(period);
   // CryptoCompare: щедрые бесплатные лимиты, один запрос на две вкладки периода
@@ -4502,7 +4559,7 @@ function ensureRaw(n) {
       .catch(e => {
         // Не удалось обновить, но старая история есть — показываем её и пробуем снова через 2 минуты
         const old = rawCache[key];
-        if (old && !old.err && old.t.length) { old.at = Date.now() - RAW_TTL + 120000; return old; }
+        if (old && !old.err && old.t.length) { old.retryAt = Date.now()+120000; return old; }
         return (rawCache[key] = { at: Date.now(), t: [], v: [], err: true, msg: String(e && e.message || e) });
       })
       .finally(() => { delete rawPending[key]; });
@@ -5186,8 +5243,8 @@ async function init() {
   requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('no-trans')));
   hideSplash().then(maybeOnboard);
   upd.then(v=>{if(v)showUpdateBar(v);});
-  setInterval(() => { if (!document.hidden) { refreshPrices(); retryReportOff(); } }, 30000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!pricesAt||Date.now()-pricesAt.getTime()>30000)) refreshPrices();});
+  setInterval(() => { if (!document.hidden) { refreshPrices(); retryReportOff(); } }, 60000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!pricesAt||Date.now()-pricesAt.getTime()>60000)) refreshPrices();});
   window.addEventListener('online',()=>{if(!document.hidden) refreshPrices();retryReportOff();});
   setInterval(() => { if (!document.hidden) findUpdate().then(n => { if (n) showUpdateBar(n); }); }, 20 * 60 * 1000);
   }catch(e){console.error('NAMA startup:',e?.name||'error');showLock('offline');}
